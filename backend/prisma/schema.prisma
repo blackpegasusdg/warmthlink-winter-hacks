@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// role: ADMIN | DONOR | VOLUNTEER
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  role         String   @default("DONOR")
+  isActive     Boolean  @default(true)
+  isDemo       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  donor        DonorProfile?
+  volunteer    VolunteerProfile?
+  logs         ActivityLog[]
+  @@index([role])
+}
+model DonorProfile {
+  id      Int    @id @default(autoincrement())
+  userId  Int    @unique
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  address String?
+  donations Donation[]
+}
+model VolunteerProfile {
+  id           Int    @id @default(autoincrement())
+  userId       Int    @unique
+  user         User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serviceArea  String?
+  availability String?
+  skills       String?
+  deliveries   Delivery[]
+}
+model Beneficiary {
+  id            Int      @id @default(autoincrement())
+  name          String   // name or household identifier
+  contact       String?
+  location      String
+  householdSize Int      @default(1)
+  blanketsNeeded Int     @default(1)
+  priority      String   @default("MEDIUM") // LOW | MEDIUM | HIGH
+  status        String   @default("PENDING") // PENDING | FULFILLED | CLOSED
+  isDemo        Boolean  @default(false)
+  requestedAt   DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  deliveries    Delivery[]
+  @@index([status])
+}
+model Donation {
+  id           Int      @id @default(autoincrement())
+  donorId      Int
+  donor        DonorProfile @relation(fields: [donorId], references: [id])
+  description  String?
+  collection   String   @default("DROP_OFF") // DROP_OFF | PICKUP
+  pickupAddress String?
+  status       String   @default("PENDING") // PENDING | CONFIRMED | COLLECTED | CANCELLED
+  notes        String?
+  isDemo       Boolean  @default(false)
+  donatedAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  items        DonationItem[]
+  @@index([status])
+  @@index([donorId])
+}
+model DonationItem {
+  id         Int    @id @default(autoincrement())
+  donationId Int
+  donation   Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+  itemType   String // BLANKET | CLOTHING | WINTER_KIT | OTHER
+  quantity   Int
+}
+model Inventory {
+  id        Int      @id @default(autoincrement())
+  itemType  String   @unique
+  available Int      @default(0)
+  allocated Int      @default(0)
+  delivered Int      @default(0)
+  lowStockAt Int     @default(10)
+  updatedAt DateTime @updatedAt
+}
+model InventoryTransaction {
+  id        Int      @id @default(autoincrement())
+  itemType  String
+  kind      String   // DONATION_IN | ALLOCATE | RELEASE | DELIVER
+  quantity  Int
+  refType   String?
+  refId     Int?
+  createdAt DateTime @default(now())
+  @@index([itemType])
+}
+model Delivery {
+  id            Int      @id @default(autoincrement())
+  beneficiaryId Int
+  beneficiary   Beneficiary @relation(fields: [beneficiaryId], references: [id])
+  volunteerId   Int?
+  volunteer     VolunteerProfile? @relation(fields: [volunteerId], references: [id])
+  status        String   @default("PENDING") // PENDING | ASSIGNED | IN_TRANSIT | DELIVERED | FAILED | CANCELLED
+  scheduledFor  DateTime?
+  completedAt   DateTime?
+  notes         String?
+  isDemo        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  items         DeliveryItem[]
+  @@index([status])
+}
+model DeliveryItem {
+  id         Int    @id @default(autoincrement())
+  deliveryId Int
+  delivery   Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  itemType   String
+  quantity   Int
+}
+model ActivityLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  detail    String?
+  createdAt DateTime @default(now())
+}
